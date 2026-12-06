@@ -1,5 +1,7 @@
 # QuoteDesk
 
+[Open the live demo](https://quotedesk-packaging-workspace.closeddeer8.chatgpt.site) · [GitHub repository](https://github.com/Omkar-56/QuoteDesk)
+
 A no-signup demo for custom packaging sales. Start in the buyer portal, request 500 printed mailer boxes, enter internal dimensions in millimetres and a delivery date, then submit. Open the new request in the sales dashboard, enter a USD total and follow-up date, save the quote, and mark it Won or Lost. The three sample companies in each workspace are fictional. Use fictional contact details when exploring.
 
 ## Run locally
