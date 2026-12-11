@@ -1,67 +1,60 @@
-import React, { useEffect, useState } from "react";
-import { createRoot } from "react-dom/client";
-import { PackageOpen } from "lucide-react";
-import BuyerForm from "./BuyerForm";
-import SalesDashboard from "./SalesDashboard";
+import React,{useEffect,useRef,useState} from "react";
+import {createRoot} from "react-dom/client";
+import {Mail, Inbox, CircleCheck, CircleDot, ChevronRight, PenLine, Plus, LifeBuoy, Github, Layers, Headphones} from "lucide-react";
+import TicketForm from "./TicketForm";
+import TicketThread from "./TicketThread";
+import {tickets,ticketNumber,formatDate} from "./support";
 import "./style.css";
 
-async function request(path = "", method = "GET", data) {
-  const response = await fetch("/api/requests" + path, {
-    method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(data)
-  });
-  const result = await response.json();
-  if (!response.ok) throw new Error(result.error);
-  return result;
-}
-
 function App() {
-  const [page, setPage] = useState("Buyer portal");
-  const [requests, setRequests] = useState(null);
-  const [loadError, setLoadError] = useState("");
-  const [notice, setNotice] = useState("");
-
+  const [rows,setRows] = useState(null), [active,setActive] = useState(null);
+  const [filter,setFilter] = useState("All"), [error,setError] = useState("");
+  const [notice,setNotice] = useState("");
+  const detailPanel = useRef(null), version = useRef(0);
   async function load() {
+    try {setRows(await tickets()); setError("");}
+    catch(err) {setError(err.message);}
+  }
+  useEffect(()=>{load();},[]);
+  async function open(id, scroll=true) {
+    const current = ++version.current;
     try {
-      setRequests(await request());
-      setLoadError("");
-    } catch {
-      setLoadError("Could not load your workspace.");
-    }
+      const item = await tickets("/"+id);
+      if (current !== version.current) return;
+      setActive(item); setError("");
+      setRows(old=>old.map(row=>row.id===id?item:row).sort((a,b)=>Date.parse(b.updated_at)-Date.parse(a.updated_at)));
+      if (scroll) focusPanel();
+    } catch(err) {if(current===version.current) setError(err.message);}
   }
-  useEffect(() => { load(); }, []);
-
-  async function submitRequest(form) {
-    const { id } = await request("", "POST", form);
-    setRequests(current => [{ ...form, id, status: "New" }, ...current]);
-    setNotice("Request submitted for " + form.company + ".");
-    setPage("Sales dashboard");
-    window.scrollTo(0, 0);
+  function focusPanel() {
+    requestAnimationFrame(()=>{if(window.innerWidth<800) detailPanel.current?.scrollIntoView({block:"start"});detailPanel.current?.focus({preventScroll:true});});
   }
-
-  async function saveQuote(id, quote) {
-    await request("/" + id + "/quote", "PUT", quote);
-    setRequests(current => current.map(row => row.id === id ? { ...row, ...quote } : row));
-    setNotice("Quote saved.");
+  function close(){version.current++; setActive(null);setNotice("");}
+  function created(item) {
+    version.current++; setRows(old=>[item,...old]);setFilter("All");
+    setActive({...item,messages:[]});setNotice("Ticket submitted.");focusPanel();
   }
-
-  return <>
-    <header className="bg-slate-900 text-white">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-10 gap-y-3 px-5 py-4">
-        <span className="flex items-center gap-2 text-2xl font-bold"><PackageOpen className="text-orange-300"/>QuoteDesk</span>
-        <nav className="flex gap-2">{["Buyer portal", "Sales dashboard"].map(name =>
-          <button key={name} aria-current={page === name ? "page" : undefined}
-            onClick={() => { setPage(name); setNotice(""); }}>{name}</button>
-        )}</nav>
-      </div>
-    </header>
-    <main className="mx-auto max-w-6xl px-5 py-8">
-      {loadError && <p role="alert">{loadError} <button onClick={load}>Retry</button></p>}
-      {notice && <p role="status">{notice}</p>}
-      {page === "Buyer portal"
-        ? <BuyerForm onSubmit={submitRequest} ready={requests !== null}/>
-        : <SalesDashboard requests={requests} onSave={saveQuote} clearNotice={() => setNotice("")}/>}
-      <footer className="mt-8"><a href="https://github.com/Omkar-56/QuoteDesk">Source on GitHub</a></footer>
-    </main>
-  </>;
+  const visible = (rows || []).filter(r=>filter==="All" || (filter==="Active" ? r.status!=="Resolved" : r.status==="Resolved"));
+  return <><header><div className="header-inner">
+    <a className="brand" href="#customer"><span><Layers size={23}/></span>Postroom</a>
+    <nav aria-label="Dashboards"><a href="#customer" aria-current="page"><Inbox size={16}/>Customer dashboard</a></nav>
+    <a className="source" href="https://github.com/Omkar-56/QuoteDesk"><Github size={16}/> <span>Source code</span></a>
+  </div></header>
+  <main><div className="intro"><div><h1>Customer dashboard</h1><p>Open a support ticket and follow the conversation here.</p></div>
+    <div className="postmark" aria-hidden="true"><i/><b/><Mail size={52} strokeWidth={1.2}/></div>
+  </div>
+  {error && <div role="alert">{error} <button onClick={load}>Retry</button></div>}
+  {notice && <p className="notice" role="status">{notice}</p>}
+  <div className="desk"><section className="paper inbox">
+    <div className="inbox-title"><h2><Inbox size={20}/>My tickets</h2><button className="new" onClick={()=>{close();focusPanel();}}><Plus size={15}/>New ticket</button></div>
+    <div className="filters" aria-label="Filter tickets">{["All","Active","Resolved"].map(name=><button key={name} aria-pressed={filter===name} onClick={()=>setFilter(name)}>{name}</button>)}</div>
+    {!rows ? <p className="empty">Loading tickets…</p> : !visible.length ? <p className="empty">No tickets in this view.</p> : visible.map(row=><button className={"ticket-row "+(row.id===active?.id?"selected":"")} onClick={()=>{setNotice("");open(row.id);}} key={row.id}>
+      <div className="rowtop"><span className="mono">{ticketNumber(row.id)}</span><span className={"badge "+(row.status==="Resolved"?"resolved":"")}>{row.status==="Resolved"?<CircleCheck size={12}/>:<CircleDot size={12}/>}{row.status}</span></div>
+      <strong>{row.subject}</strong><div className="rowfoot"><span>{row.category} · {formatDate(row.updated_at)}{row.sample?" · Sample":""}</span><ChevronRight size={16}/></div>
+    </button>)}
+  </section><div ref={detailPanel} tabIndex="-1" className="detail">
+    {active?<TicketThread key={active.id} ticket={active} onClose={close} onChange={open}/>:rows?<TicketForm onCreated={created}/>:null}
+  </div></div><footer><LifeBuoy size={15}/>Private demo workspace</footer>
+  </main></>;
 }
 createRoot(document.getElementById("root")).render(<App/>);
