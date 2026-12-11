@@ -18,6 +18,8 @@ const schema = await readFile(new URL("./schema.sql", import.meta.url), "utf8");
 for (const statement of schema.split(";").filter(sql => sql.trim())) {
   await db.query(statement);
 }
+const supportSchema = await readFile(new URL("./support.sql", import.meta.url), "utf8");
+for (const sql of supportSchema.split(";").filter(sql => sql.trim())) await db.query(sql);
 const app = createApp(db);
 app.use(express.static("dist/client"));
 const port = Number(process.env.PORT || 4173);
@@ -25,3 +27,4 @@ app.listen(port, process.env.HOST || "0.0.0.0", err => {
   if (err) throw err;
   console.log("QuoteDesk listening on port " + port);
 });
+

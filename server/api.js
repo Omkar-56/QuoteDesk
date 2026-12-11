@@ -1,3 +1,4 @@
+import { ticketRoutes } from "./tickets.js";
 import express from "express";
 import { createHash, randomUUID } from "node:crypto";
 import { day, integer, validDay, validateRequest } from "./validation.js";
@@ -16,8 +17,11 @@ export function createApp(db, { secureCookies = process.env.NODE_ENV === "produc
     const session = token || randomUUID();
     req.workspace = createHash("sha256").update(session).digest("hex");
     req.newSession = token ? null : session;
+    if (!token) res.cookie("qd_session", session, {httpOnly:true, sameSite:"lax", secure:secureCookies, maxAge:30*86400000});
     next();
   });
+
+  app.use("/api/tickets", ticketRoutes(db));
 
   async function insertRequest(workspace, request, sample = 0) {
     const id = randomUUID();
@@ -85,3 +89,4 @@ export function createApp(db, { secureCookies = process.env.NODE_ENV === "produc
   });
   return app;
 }
+
