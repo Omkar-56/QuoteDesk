@@ -1,30 +1,24 @@
-# QuoteDesk
+# Postroom
 
-QuoteDesk tracks custom packaging requests from the first enquiry to a sales decision. [Try the demo](https://quotedesk-packaging-workspace.closeddeer8.chatgpt.site). Each browser gets its own workspace and a fictional sample buyer.
+A customer support ticket app built with React, Vite, Tailwind CSS, Express and PostgreSQL. [Open the live demo](https://quotedesk-packaging-workspace.closeddeer8.chatgpt.site). The existing repository and demo URL retain the QuoteDesk name.
 
-## A one-minute walkthrough
+## Try the workflow
 
-1. Open **Buyer portal**. Request 500 mailer boxes, enter the dimensions and delivery deadline, and use a fictional company and contact email.
-2. Submit the form. Open the new row in **Sales dashboard**. Enter a total price in USD and a follow-up date, then save.
-3. Change the status to **Won** or **Lost**. Reload and reopen the request to see the saved decision.
+1. In **Customer dashboard**, submit a subject, category and description. You can also explore two labeled sample tickets.
+2. In **Agent dashboard**, open the ticket and send a reply. Its status changes from Open to In progress.
+3. Send a final reply with **Resolve ticket with this reply** selected. Switch to the customer dashboard and open the resolved ticket to read the conversation. Reloading preserves it.
 
-## How the app works
+## How it works
 
-React renders two screens styled with Tailwind. Vite builds the frontend. Express validates input and runs parameterized PostgreSQL queries. Supabase hosts the demo database. The public site forwards `/api` requests to the same Express app running in a Supabase Edge Function. Locally it runs on Node.
+React calls four Express endpoints to list tickets, create a ticket, read a conversation and post a reply. A private HTTP-only cookie identifies a browser workspace. Both dashboards operate in that workspace so a recruiter can try both roles without signup. For a shared team deployment, customer and agent accounts would need server-enforced roles.
 
-| Route | What it does |
-| --- | --- |
-| GET /api/requests | Start or reopen a workspace and list its requests with any saved quotes. |
-| POST /api/requests | Validate the buyer’s form and insert a request. |
-| PUT /api/requests/:id/quote | Check the workspace and create or update the quote. |
+**Data model.** The `tickets` table stores the workspace, description, category, status and timestamps. Each row in `ticket_messages` belongs to one ticket and records the author and reply. The API checks the workspace on every ticket access. Posting a reply and updating the status happen in one SQL statement, so a failed write cannot close a ticket without its final reply. [Routes](server/tickets.js) · [Schema](server/support.sql)
 
-**Data model.** A request holds the buyer, box specifications and deadline. A quote holds the total in integer cents, follow-up date and status. Its primary key is also a foreign key to the request. A left join keeps new requests visible before anyone quotes them. See [the schema](server/schema.sql) and [the three routes](server/api.js).
-
-**Trade-off.** One private browser workspace lets a recruiter try both roles without signup. The server hashes an HTTP-only cookie to identify the workspace and checks it in the quote write. A team using multiple computers would need accounts and shared supplier membership. Follow-ups are dates in the inbox. No supplier feedback has been collected.
+**Deployment.** The public demo serves the Vite build and forwards API calls to Express in a Supabase Edge Function. Supabase PostgreSQL stores the tickets. Locally the same routes run in Node.
 
 ## Run locally
 
-Use Node 22.12+ and npm.
+Use Node 22.12 or newer. From the repository root:
 
 ```sh
 npm ci
@@ -32,11 +26,9 @@ npm run build
 npm start
 ```
 
-Open http://localhost:4173. For frontend development, run `npm run server` and `npm run dev` in separate terminals. Vite prints its URL and forwards API calls to Express.
+Open http://localhost:4173. Local development defaults to embedded PostgreSQL in `.data/`. To use your Supabase database, copy `.env.example` to `.env` and set the server-only `DATABASE_URL` to your session pooler connection string. The server creates the tables on startup. For hot reload, run `npm run server` and `npm run dev` in separate terminals.
 
-For a local demo, PostgreSQL runs through PGlite and persists in `.data/`. To use your own Supabase database, copy `.env.example` to `.env` and set the server-only `DATABASE_URL` to your project’s Session pooler connection string. Use a dedicated database and the table-owner role for setup. The server creates the tables at startup. [Supabase connection guide](https://supabase.com/docs/guides/database/connecting-to-postgres)
-
-## Tests
+## Run the tests
 
 ```sh
 npm test
@@ -45,4 +37,4 @@ npm run build
 npm run test:e2e
 ```
 
-The API test sends HTTP requests to Express, checks invalid input and verifies a second workspace cannot change the first workspace’s quote. Playwright submits 500 boxes, saves a quote and follow-up, and verifies Won on desktop and Lost on mobile after reload. Tests use isolated databases. Set `BROWSER_CHANNEL=msedge` to use installed Edge.
+The API test checks invalid input, private workspace boundaries and closed-ticket behavior. The browser tests exercise submission, agent replies, resolution and persistence on desktop and mobile. Tests use isolated local databases. Set `BROWSER_CHANNEL=msedge` to run with an installed Edge browser.

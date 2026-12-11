@@ -1,12 +1,12 @@
 {
-  "name": "quotedesk",
+  "name": "postroom",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "start": "node --env-file-if-exists=.env server/index.js",
-    "test": "node --test tests/api.test.js",
+    "test": "node --test tests/tickets.test.js",
     "test:e2e": "playwright test",
     "server": "node --watch --env-file-if-exists=.env server/index.js"
   },

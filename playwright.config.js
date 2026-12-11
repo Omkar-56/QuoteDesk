@@ -15,7 +15,7 @@ export default defineConfig({
       PORT: port,
       HOST: "127.0.0.1",
       DATABASE_URL: "",
-      DATA_DIR: mkdtempSync(join(tmpdir(), "quotedesk-e2e-")),
+      DATA_DIR: mkdtempSync(join(tmpdir(), "postroom-e2e-")),
     },
     reuseExistingServer: false,
   },
