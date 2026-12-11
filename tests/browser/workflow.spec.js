@@ -1,44 +1,30 @@
-import { test, expect } from "@playwright/test";
-for (const [outcome, width] of [
-  ["Won", 1440],
-  ["Lost", 390],
-]) {
-  test("buyer to " + outcome + " at " + width + "px", async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 });
+import {test, expect} from "@playwright/test";
+for (const width of [1440,390]) {
+  test("customer to agent to resolved ticket at "+width+"px", async ({page}) => {
+    await page.setViewportSize({width,height:900});
     await page.goto("/");
-    await expect(
-      page.getByRole("heading", { name: "New packaging request" }),
-    ).toBeVisible();
-    await expect(page.getByLabel("Quantity")).toHaveValue("500");
-    await expect(page.getByRole("button", {name: "Submit request"})).toBeEnabled();
-    await page.screenshot({path: test.info().outputPath("buyer-form.png")});
-    await page.getByLabel("Length", { exact: false }).fill("260");
-    await expect(page.getByText("260 × 160 × 80 mm")).toBeVisible();
-    await page.getByLabel("Delivery deadline").fill("2099-02-20");
-    await page
-      .getByLabel("Company", { exact: true })
-      .fill("Workflow " + outcome);
-    await page.getByLabel("Contact email").fill("test@example.com");
-    await page.getByRole("button", { name: "Submit request" }).click();
-    await page
-      .getByRole("button", { name: "Open Workflow " + outcome })
-      .click();
-    await page.getByLabel("Quote total").fill("1250.50");
-    await page.getByLabel("Follow-up date").fill("2099-02-10");
-    await page.getByRole("button", { name: "Save quote" }).click();
-    await expect(page.getByRole("status")).toHaveText("Quote saved.");
-    await page.getByRole("combobox", { name: "Status", exact: true }).selectOption(outcome);
-    await page.getByRole("button", { name: "Save quote" }).click();
-    await expect(
-      page.getByRole("button", { name: "Save quote" }),
-    ).toBeEnabled();
+    const subject = "I need a copy of my receipt";
+    await page.getByLabel("Subject",{exact:true}).fill(subject);
+    await page.getByLabel("Category").selectOption("Billing");
+    await page.getByLabel("Description").fill("Please send a receipt for my latest payment.");
+    await page.getByRole("button",{name:"Submit ticket"}).click();
+    await expect(page.getByRole("status")).toHaveText("Ticket submitted.");
+    await page.getByRole("link",{name:"Agent dashboard"}).click();
+    await page.getByRole("button",{name:new RegExp(subject)}).click();
+    await page.getByLabel("Reply to customer").fill("I am checking that payment.");
+    await page.getByRole("button",{name:"Send reply"}).click();
+    await expect(page.getByText("I am checking that payment.")).toBeVisible();
+    await expect(page.locator(".metadata")).toContainText("In progress");
+    await page.getByLabel("Reply to customer").fill("Your receipt is available in Billing.");
+    await page.getByLabel("Resolve ticket with this reply").check();
+    await page.getByRole("button",{name:"Send reply"}).click();
+    await expect(page.getByText("This ticket has been resolved.")).toBeVisible();
+    await page.getByRole("link",{name:"Customer dashboard"}).click();
     await page.reload();
-    await page.getByRole("button", { name: "Sales dashboard" }).click();
-    const row = page
-      .getByRole("row")
-      .filter({ hasText: "Workflow " + outcome });
-    await expect(row.locator(".status")).toHaveText(outcome);
-    await row.getByRole("button").click();
-    await expect(page.getByLabel("Quote total")).toHaveValue("1250.50");
+    await page.getByRole("button",{name:"Resolved",exact:true}).click();
+    await page.getByRole("button",{name:new RegExp(subject)}).click();
+    await expect(page.getByText("Your receipt is available in Billing.")).toBeVisible();
+    await expect(page.getByText("This ticket has been resolved.")).toBeVisible();
+    await page.screenshot({path:test.info().outputPath("customer.png")});
   });
 }
