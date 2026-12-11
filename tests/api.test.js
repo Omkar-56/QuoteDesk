@@ -1,38 +1,26 @@
+import { once } from "node:events";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { PGlite } from "@electric-sql/pglite";
 import { readFile } from "node:fs/promises";
-import { api } from "../server/api.js";
+import { createApp } from "../server/api.js";
 
-test("submission validation and quote ownership survive direct API calls", async () => {
+test("submission validation and quote ownership survive direct API calls", async (t) => {
   const pg = new PGlite();
   try {
     await pg.exec(
       await readFile(
-        new URL("../drizzle/0000_requests.sql", import.meta.url),
+        new URL("../server/schema.sql", import.meta.url),
         "utf8",
       ),
     );
-    function sql(query) {
-      let index = 0;
-      return query.replaceAll("?", () => "$" + ++index);
-    }
-    const db = {
-      query: async (q, a) => (await pg.query(sql(q), a)).rows,
-      batch: (items) =>
-        pg.transaction(async (tx) => {
-          for (const [q, a] of items) await tx.query(sql(q), a);
-        }),
-    };
+    const server = createApp(pg).listen(0, "127.0.0.1");
+    await once(server, "listening");
+    t.after(() => new Promise(resolve => server.close(resolve)));
+    const url = "http://127.0.0.1:" + server.address().port + "/api/requests";
     const call = (cookie = "", path = "", method = "GET", data) =>
-      api(
-        new Request("https://demo.test/api/requests" + path, {
-          method,
-          headers: { cookie },
-          body: data === undefined ? undefined : JSON.stringify(data),
-        }),
-        db,
-      );
+      fetch(url + path, { method, headers: {cookie, "Content-Type": "application/json"},
+        body: JSON.stringify(data) });
     const session = async () =>
       (await call()).headers.get("set-cookie").split(";")[0];
     const alice = await session(),

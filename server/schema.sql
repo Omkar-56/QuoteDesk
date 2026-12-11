@@ -5,10 +5,12 @@ CREATE TABLE IF NOT EXISTS requests (
  deadline TEXT NOT NULL, notes TEXT NOT NULL DEFAULT '', sample INTEGER NOT NULL DEFAULT 0,
  created TEXT NOT NULL
 );
---> statement-breakpoint
+
 CREATE INDEX IF NOT EXISTS requests_workspace ON requests(workspace, created);
---> statement-breakpoint
+
 CREATE TABLE IF NOT EXISTS quotes (
  request_id TEXT PRIMARY KEY REFERENCES requests(id), cents INTEGER NOT NULL CHECK(cents > 0),
  followup TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN ('Quoted','Won','Lost'))
 );
+ALTER TABLE requests ENABLE ROW LEVEL SECURITY;
+ALTER TABLE quotes ENABLE ROW LEVEL SECURITY;

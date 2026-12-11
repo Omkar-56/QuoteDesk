@@ -1,12 +1,30 @@
 # QuoteDesk
 
-[Open the live demo](https://quotedesk-packaging-workspace.closeddeer8.chatgpt.site) · [GitHub repository](https://github.com/Omkar-56/QuoteDesk)
+QuoteDesk tracks custom packaging requests from the first enquiry to a sales decision. [Try the demo](https://quotedesk-packaging-workspace.closeddeer8.chatgpt.site). Each browser gets its own workspace and a fictional sample buyer.
 
-A no-signup demo for custom packaging sales. Start in the buyer portal, request 500 printed mailer boxes, enter internal dimensions in millimetres and a delivery date, then submit. Open the new request in the sales dashboard, enter a USD total and follow-up date, save the quote, and mark it Won or Lost. The three sample companies in each workspace are fictional. Use fictional contact details when exploring.
+## A one-minute walkthrough
+
+1. Open **Buyer portal**. Request 500 mailer boxes, enter the dimensions and delivery deadline, and use a fictional company and contact email.
+2. Submit the form. Open the new row in **Sales dashboard**. Enter a total price in USD and a follow-up date, then save.
+3. Change the status to **Won** or **Lost**. Reload and reopen the request to see the saved decision.
+
+## How the app works
+
+React renders two screens styled with Tailwind. Vite builds the frontend. Express validates input and runs parameterized PostgreSQL queries. Supabase hosts the demo database. The public site forwards `/api` requests to the same Express app running in a Supabase Edge Function. Locally it runs on Node.
+
+| Route | What it does |
+| --- | --- |
+| GET /api/requests | Start or reopen a workspace and list its requests with any saved quotes. |
+| POST /api/requests | Validate the buyer’s form and insert a request. |
+| PUT /api/requests/:id/quote | Check the workspace and create or update the quote. |
+
+**Data model.** A request holds the buyer, box specifications and deadline. A quote holds the total in integer cents, follow-up date and status. Its primary key is also a foreign key to the request. A left join keeps new requests visible before anyone quotes them. See [the schema](server/schema.sql) and [the three routes](server/api.js).
+
+**Trade-off.** One private browser workspace lets a recruiter try both roles without signup. The server hashes an HTTP-only cookie to identify the workspace and checks it in the quote write. A team using multiple computers would need accounts and shared supplier membership. Follow-ups are dates in the inbox. No supplier feedback has been collected.
 
 ## Run locally
 
-Use Node 22.12+ and npm. From this directory:
+Use Node 22.12+ and npm.
 
 ```sh
 npm ci
@@ -14,17 +32,11 @@ npm run build
 npm start
 ```
 
-Open http://localhost:4173. With no configuration the Express server runs PostgreSQL locally through PGlite and persists records in `.data/`. To run against a PostgreSQL server, set `DATABASE_URL` to its connection string before starting. The database must exist and the app role needs permission to create the two tables on first boot. Set `PORT` for a different port. Run the build again after frontend changes.
+Open http://localhost:4173. For frontend development, run `npm run server` and `npm run dev` in separate terminals. Vite prints its URL and forwards API calls to Express.
 
-## Model and deployment
+For a local demo, PostgreSQL runs through PGlite and persists in `.data/`. To use your own Supabase database, copy `.env.example` to `.env` and set the server-only `DATABASE_URL` to your project’s Session pooler connection string. Use a dedicated database and the table-owner role for setup. The server creates the tables at startup. [Supabase connection guide](https://supabase.com/docs/guides/database/connecting-to-postgres)
 
-- **requests** stores a UUID, workspace identifier, company, contact email, style, quantity, internal dimensions, deadline, notes, creation timestamp and sample flag. The deadline is a calendar date, checked against the UTC date on submission.
-- **quotes** has one row per request. Its primary key also references the request. Price is integer USD cents. A saved quote has a follow-up date and Quoted, Won or Lost status. A request without a quote displays as New. Follow-ups appear in the dashboard.
-- The server hashes a random HTTP-only session cookie to scope queries. Quote creation and updates check request ownership in the same SQL statement that writes the quote. A user-supplied owner field has no authority.
-- **Trade-off:** anonymous workspaces let recruiters try both roles immediately in one browser. Clearing the cookie or changing browsers starts a fresh workspace. This demo does not model shared staff accounts or send follow-up emails.
-- React, Vite and Tailwind render the app. Express runs the PostgreSQL version. The Sites deployment packages the same frontend, API validation and ownership logic in a Worker with a D1 database, since Sites provides that managed SQL backend. See `server/api.js` and `drizzle/0000_requests.sql`.
-
-## Verify
+## Tests
 
 ```sh
 npm test
@@ -33,6 +45,4 @@ npm run build
 npm run test:e2e
 ```
 
-The API test uses an in-memory PostgreSQL engine, submits malformed requests and attempts to overwrite another workspace’s quote. Playwright starts an isolated Express server with a fresh database and exercises submission, quoting, follow-up, both outcomes and persistence after reload on desktop and mobile. To use an installed Edge browser set `BROWSER_CHANNEL=msedge`.
-
-No supplier feedback has been collected.
+The API test sends HTTP requests to Express, checks invalid input and verifies a second workspace cannot change the first workspace’s quote. Playwright submits 500 boxes, saves a quote and follow-up, and verifies Won on desktop and Lost on mobile after reload. Tests use isolated databases. Set `BROWSER_CHANNEL=msedge` to use installed Edge.
