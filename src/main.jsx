@@ -1,3 +1,4 @@
+import Account from "./Account";
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -17,8 +18,8 @@ import TicketThread from "./TicketThread";
 import { tickets, ticketNumber, formatDate } from "./support";
 import "./style.css";
 
-function App() {
-  const [agent, setAgent] = useState(window.location.hash === "#agent");
+function Dashboard({user,logout}) {
+  const agent = user.role === "agent";
   const [rows, setRows] = useState(null),
     [active, setActive] = useState(null);
   const [filter, setFilter] = useState("All"),
@@ -55,17 +56,8 @@ function App() {
     }
   }
   useEffect(() => {
-    function switchDashboard() {
-      version.current++;
-      setAgent(window.location.hash === "#agent");
-      setActive(null);
-      setFilter("All");
-      setNotice("");
-      setError("");
-      load();
-    }
-    window.addEventListener("hashchange", switchDashboard);
-    return () => window.removeEventListener("hashchange", switchDashboard);
+    window.addEventListener("focus",load);
+    return () => window.removeEventListener("focus",load);
   }, []);
   function focusPanel() {
     requestAnimationFrame(() => {
@@ -102,35 +94,26 @@ function App() {
     <>
       <header>
         <div className="header-inner">
-          <a className="brand" href="#customer">
+          <a className="brand" href="/">
             <span>
               <Layers size={23} />
             </span>
-            Postroom
+            Folio Supply
           </a>
-          <nav aria-label="Dashboards">
-            <a href="#customer" aria-current={!agent ? "page" : undefined}>
-              <Inbox size={16} />
-              Customer dashboard
-            </a>
-            <a href="#agent" aria-current={agent ? "page" : undefined}>
-              <Headphones size={16} />
-              Agent dashboard
-            </a>
-          </nav>
+          <span className="store-label">{agent?"Support team":"Customer care"}</span>
           <a className="source" href="https://github.com/Omkar-56/QuoteDesk">
             <Github size={16} /> <span>Source code</span>
-          </a>
+          </a><button className="new" onClick={()=>logout().catch(err=>setError(err.message))}>Sign out</button>
         </div>
       </header>
       <main>
         <div className="intro">
           <div>
-            <h1>{agent ? "Support agent dashboard" : "Customer dashboard"}</h1>
+            <h1>{agent ? "Shared support queue" : "Your order support"}</h1>
             <p>
               {agent
-                ? "Review incoming tickets, reply to customers and resolve issues."
-                : "Open a support ticket and follow the conversation here."}
+                ? "All Folio Supply customer requests are visible to the support team."
+                : "Ask about a stationery order, a damaged notebook or returning a pen."}
             </p>
           </div>
           <div className="postmark" aria-hidden="true">
@@ -156,6 +139,7 @@ function App() {
                 <Inbox size={20} />
                 {agent ? "Support queue" : "My tickets"}
               </h2>
+              {agent && <button className="new" onClick={load}>Refresh queue</button>}
               {!agent && (
                 <button
                   className="new"
@@ -218,7 +202,7 @@ function App() {
                   <div className="rowfoot">
                     <span>
                       {row.category} · {formatDate(row.updated_at)}
-                      {row.sample ? " · Sample" : ""}
+                      {agent ? " · " + row.customer : ""}
                     </span>
                     <ChevronRight size={16} />
                   </div>
@@ -251,10 +235,11 @@ function App() {
         </div>
         <footer>
           <LifeBuoy size={15} />
-          Private demo workspace
+          Signed in as {user.username} · {agent?"Support agent":"Customer"}
         </footer>
       </main>
     </>
   );
 }
-createRoot(document.getElementById("root")).render(<App />);
+createRoot(document.getElementById("root")).render(<Account dashboard={Dashboard} />);
+

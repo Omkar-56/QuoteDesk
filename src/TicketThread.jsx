@@ -19,7 +19,7 @@ export default function TicketThread({
     try {
       await tickets("/" + ticket.id + "/messages", {
         body: fields.get("body"),
-        author: agent ? "Support agent" : "Customer",
+
         resolve: fields.has("resolve"),
       });
       form.reset();
@@ -40,10 +40,10 @@ export default function TicketThread({
       </div>
       <h2>{ticket.subject}</h2>
       <p className="metadata">
-        {ticket.category} · {ticket.status}
+        {ticket.category} · {ticket.status}{ticket.order_number && " · Order " + ticket.order_number}
       </p>
       <div className="message">
-        <strong>Customer</strong>
+        <strong>{ticket.customer} · Customer</strong>
         <time>{formatDate(ticket.created_at)}</time>
         <p>{ticket.description}</p>
       </div>
@@ -54,7 +54,7 @@ export default function TicketThread({
             "message " + (m.author === "Support agent" ? "agent-message" : "")
           }
         >
-          <strong>{m.author}</strong>
+          <strong>{m.username} · {m.author}</strong>
           <time>{formatDate(m.created_at)}</time>
           <p>{m.body}</p>
         </div>
@@ -83,3 +83,4 @@ export default function TicketThread({
     </section>
   );
 }
+

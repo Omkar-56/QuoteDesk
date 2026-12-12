@@ -32,21 +32,21 @@ export default function TicketForm({ onCreated }) {
         Subject
         <input
           name="subject"
-          placeholder="Briefly describe the issue"
+          placeholder="e.g. My sketchbook arrived damaged"
           required
           maxLength={120}
         />
       </label>
       <label>
         Category
-        <select name="category" defaultValue="General">
-          {["General", "Account", "Billing", "Technical"].map((c) => (
+        <select name="category" defaultValue="Delivery">
+          {["Delivery", "Damaged stationery", "Returns", "Product question", "Payment"].map((c) => (
             <option key={c}>{c}</option>
           ))}
         </select>
       </label>
-      <label>
-        Description
+      <label>Order reference (optional)<input name="order_number" maxLength={40} placeholder="e.g. FS-1042"/></label>
+      <label>Description
         <textarea
           name="description"
           placeholder="What happened? Include any details that could help."
@@ -62,3 +62,5 @@ export default function TicketForm({ onCreated }) {
     </form>
   );
 }
+
+
