@@ -18,7 +18,7 @@ import TicketThread from "./TicketThread";
 import { tickets, ticketNumber, formatDate } from "./support";
 import "./style.css";
 
-function Dashboard({user,logout}) {
+function Dashboard({ user, logout }) {
   const agent = user.role === "agent";
   const [rows, setRows] = useState(null),
     [active, setActive] = useState(null);
@@ -56,8 +56,8 @@ function Dashboard({user,logout}) {
     }
   }
   useEffect(() => {
-    window.addEventListener("focus",load);
-    return () => window.removeEventListener("focus",load);
+    window.addEventListener("focus", load);
+    return () => window.removeEventListener("focus", load);
   }, []);
   function focusPanel() {
     requestAnimationFrame(() => {
@@ -100,10 +100,18 @@ function Dashboard({user,logout}) {
             </span>
             Folio Supply
           </a>
-          <span className="store-label">{agent?"Support team":"Customer care"}</span>
+          <span className="store-label">
+            {agent ? "Support team" : "Customer care"}
+          </span>
           <a className="source" href="https://github.com/Omkar-56/QuoteDesk">
             <Github size={16} /> <span>Source code</span>
-          </a><button className="new" onClick={()=>logout().catch(err=>setError(err.message))}>Sign out</button>
+          </a>
+          <button
+            className="new"
+            onClick={() => logout().catch((err) => setError(err.message))}
+          >
+            Sign out
+          </button>
         </div>
       </header>
       <main>
@@ -139,7 +147,11 @@ function Dashboard({user,logout}) {
                 <Inbox size={20} />
                 {agent ? "Support queue" : "My tickets"}
               </h2>
-              {agent && <button className="new" onClick={load}>Refresh queue</button>}
+              {agent && (
+                <button className="new" onClick={load}>
+                  Refresh queue
+                </button>
+              )}
               {!agent && (
                 <button
                   className="new"
@@ -235,11 +247,12 @@ function Dashboard({user,logout}) {
         </div>
         <footer>
           <LifeBuoy size={15} />
-          Signed in as {user.username} · {agent?"Support agent":"Customer"}
+          Signed in as {user.username} · {agent ? "Support agent" : "Customer"}
         </footer>
       </main>
     </>
   );
 }
-createRoot(document.getElementById("root")).render(<Account dashboard={Dashboard} />);
-
+createRoot(document.getElementById("root")).render(
+  <Account dashboard={Dashboard} />,
+);

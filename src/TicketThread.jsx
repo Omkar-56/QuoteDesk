@@ -40,7 +40,8 @@ export default function TicketThread({
       </div>
       <h2>{ticket.subject}</h2>
       <p className="metadata">
-        {ticket.category} · {ticket.status}{ticket.order_number && " · Order " + ticket.order_number}
+        {ticket.category} · {ticket.status}
+        {ticket.order_number && " · Order " + ticket.order_number}
       </p>
       <div className="message">
         <strong>{ticket.customer} · Customer</strong>
@@ -54,7 +55,9 @@ export default function TicketThread({
             "message " + (m.author === "Support agent" ? "agent-message" : "")
           }
         >
-          <strong>{m.username} · {m.author}</strong>
+          <strong>
+            {m.username} · {m.author}
+          </strong>
           <time>{formatDate(m.created_at)}</time>
           <p>{m.body}</p>
         </div>
@@ -83,4 +86,3 @@ export default function TicketThread({
     </section>
   );
 }
-
