@@ -1,102 +1,45 @@
-import { Router } from "express";
-
-const columns =
-  "id, subject, category, description, status, created_at, updated_at, sample_key IS NOT NULL AS sample";
-const categories = ["Account", "Billing", "Technical", "General"];
-const validText = (text, limit) =>
-  typeof text === "string" && text.trim().length > 0 && text.length <= limit;
-
+import {Router} from "express";
+const categories=["Delivery","Damaged stationery","Returns","Product question","Payment"];
+const text=(value,max)=>typeof value==="string" && value.trim().length>0 && value.length<=max;
 export function ticketRoutes(db) {
-  const router = Router();
-  router.get("/", async (req, res) => {
-    const query = () =>
-      db.query(
-        `SELECT ${columns} FROM tickets WHERE workspace=$1 ORDER BY updated_at DESC, id DESC`,
-        [req.workspace],
-      );
-    let result = await query();
-    if (!result.rows.length) {
-      await db.query(
-        `INSERT INTO tickets (workspace,subject,category,description,sample_key)
-        VALUES ($1,'Update my billing email','Billing','I would like future invoices sent to a different email address. How can I change it?','billing'),
-               ($1,'Trouble signing in on mobile','Account','I can sign in on my laptop, but the mobile sign-in screen keeps reloading.','mobile')
-        ON CONFLICT (workspace,sample_key) DO NOTHING`,
-        [req.workspace],
-      );
-      result = await query();
-    }
-    res.json(result.rows);
+  const router=Router();
+  const select=`SELECT t.*, a.username AS customer FROM store_tickets t JOIN store_accounts a ON a.id=t.customer_id`;
+  router.get("/",async(req,res)=>{
+    const agent=req.user.role==="agent";
+    const {rows}=await db.query(select+(agent?"":" WHERE customer_id=$1")+" ORDER BY updated_at DESC,id DESC",agent?[]:[req.user.id]);
+    res.json(rows);
   });
-
-  router.post("/", async (req, res) => {
-    const { subject, category, description } = req.body || {};
-    if (
-      !validText(subject, 120) ||
-      !categories.includes(category) ||
-      !validText(description, 3000)
-    )
-      return res
-        .status(422)
-        .json({
-          error: "Enter a subject, choose a category and describe the issue.",
-        });
-    const { rows } = await db.query(
-      `INSERT INTO tickets (workspace,subject,category,description)
-      VALUES ($1,$2,$3,$4) RETURNING ${columns}`,
-      [req.workspace, subject.trim(), category, description.trim()],
-    );
-    res.status(201).json(rows[0]);
+  router.post("/",async(req,res)=>{
+    if(req.user.role!=="customer") return res.status(403).json({error:"Only customers open requests."});
+    const {subject,category,description,order_number=""}=req.body || {};
+    if(!text(subject,120)||!categories.includes(category)||!text(description,3000)||typeof order_number!=="string"||order_number.length>40)
+      return res.status(422).json({error:"Check the subject, order reference, category and description."});
+    const {rows}=await db.query(`INSERT INTO store_tickets(customer_id,subject,category,order_number,description)
+      VALUES($1,$2,$3,$4,$5) RETURNING *`,[req.user.id,subject.trim(),category,order_number.trim(),description.trim()]);
+    res.status(201).json({...rows[0],customer:req.user.username});
   });
-
-  router.param("id", (req, res, next, id) => {
-    if (!/^[1-9]\d{0,9}$/.test(id) || Number(id) > 2147483647)
-      return res.status(404).json({ error: "Ticket not found." });
-    next();
+  router.param("id",async(req,res,next,id)=>{
+    if(!/^[1-9]\d{0,9}$/.test(id)||Number(id)>2147483647) return res.sendStatus(404);
+    const {rows}=await db.query(select+" WHERE t.id=$1 AND ($2 OR t.customer_id=$3)",[id,req.user.role==="agent",req.user.id]);
+    if(!rows.length) return res.status(404).json({error:"Ticket not found."});
+    req.ticket=rows[0];next();
   });
-
-  router.get("/:id", async (req, res) => {
-    const { rows } = await db.query(
-      `SELECT ${columns} FROM tickets WHERE id=$1 AND workspace=$2`,
-      [req.params.id, req.workspace],
-    );
-    if (!rows.length)
-      return res.status(404).json({ error: "Ticket not found." });
-    const messages = await db.query(
-      "SELECT id,author,body,created_at FROM ticket_messages WHERE ticket_id=$1 ORDER BY id",
-      [req.params.id],
-    );
-    res.json({ ...rows[0], messages: messages.rows });
+  router.get("/:id",async(req,res)=>{
+    const {rows}=await db.query(`SELECT m.id,m.author,m.body,m.created_at,a.username FROM store_messages m
+      JOIN store_accounts a ON a.id=m.sender_id WHERE ticket_id=$1 ORDER BY m.id`,[req.ticket.id]);
+    res.json({...req.ticket,messages:rows});
   });
-
-  // Both roles are available inside each visitor's isolated portfolio demo.
-  router.post("/:id/messages", async (req, res) => {
-    const { author, body, resolve = false } = req.body || {};
-    if (
-      !["Customer", "Support agent"].includes(author) ||
-      !validText(body, 3000) ||
-      typeof resolve !== "boolean" ||
-      (resolve && author !== "Support agent")
-    )
-      return res
-        .status(422)
-        .json({
-          error: "Enter a valid reply. Only an agent can resolve a ticket.",
-        });
-    const { rows } = await db.query(
-      `WITH changed AS (
-      UPDATE tickets SET updated_at=now(), status=CASE WHEN $3 THEN 'Resolved'
-        WHEN $4='Support agent' THEN 'In progress' ELSE status END
-      WHERE id=$1 AND workspace=$2 AND status <> 'Resolved' RETURNING id
-    ) INSERT INTO ticket_messages(ticket_id,author,body)
-      SELECT id,$4,$5 FROM changed RETURNING id`,
-      [req.params.id, req.workspace, resolve, author, body.trim()],
-    );
-    if (!rows.length)
-      return res
-        .status(404)
-        .json({
-          error: "This ticket is closed or unavailable. Refresh the inbox.",
-        });
+  router.post("/:id/messages",async(req,res)=>{
+    const {body,resolve=false}=req.body||{};
+    const agent=req.user.role==="agent";
+    if(resolve && !agent) return res.status(403).json({error:"Only agents can resolve tickets."});
+    if(!text(body,3000)||typeof resolve!=="boolean") return res.status(422).json({error:"Enter a reply of up to 3,000 characters."});
+    const {rows}=await db.query(`WITH changed AS (
+      UPDATE store_tickets SET updated_at=now(),status=CASE WHEN $2 THEN 'Resolved' WHEN $3 THEN 'In progress' ELSE status END
+      WHERE id=$1 AND status<>'Resolved' RETURNING id)
+      INSERT INTO store_messages(ticket_id,sender_id,author,body) SELECT id,$4,$5,$6 FROM changed RETURNING id`,
+      [req.ticket.id,resolve,agent,req.user.id,agent?"Support agent":"Customer",body.trim()]);
+    if(!rows.length) return res.status(409).json({error:"This ticket is already resolved."});
     res.status(201).json(rows[0]);
   });
   return router;

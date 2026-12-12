@@ -1,50 +1,22 @@
-import { ticketRoutes } from "./tickets.js";
 import express from "express";
-import { createHash, randomUUID } from "node:crypto";
+import {accountRoutes} from "./auth.js";
+import {ticketRoutes} from "./tickets.js";
 
-export function createApp(
-  db,
-  { secureCookies = process.env.NODE_ENV === "production" } = {},
-) {
-  const app = express();
-  app.use(express.json({ limit: "16kb" }));
-
-  // Both demo screens share a workspace. Only the browser holds its secret.
-  app.use("/api", (req, res, next) => {
-    res.set("Cache-Control", "no-store");
-    const token = req.headers.cookie?.match(
-      /(?:^|; *)qd_session=([a-f0-9-]{36})(?:;|$)/,
-    )?.[1];
-    if (!token && req.method !== "GET") {
-      return res.status(401).json({ error: "Open the workspace first." });
-    }
-    const session = token || randomUUID();
-    req.workspace = createHash("sha256").update(session).digest("hex");
-
-    if (!token)
-      res.cookie("qd_session", session, {
-        httpOnly: true,
-        sameSite: "lax",
-        secure: secureCookies,
-        maxAge: 30 * 86400000,
-      });
+export function createApp(db,{secureCookies = process.env.NODE_ENV === "production"}={}) {
+  const app=express();
+  app.use("/api",(req,res,next)=>{
+    res.set("Cache-Control","no-store");
+    if (req.method==="POST" && !req.is("application/json"))
+      return res.status(415).json({error:"Send JSON."});
     next();
   });
-
-  app.use("/api/tickets", ticketRoutes(db));
-
-  app.use((err, req, res, next) => {
-    if (res.headersSent) return next(err);
-    const status = err.status || 500;
-    if (status === 500) console.error(err.message);
-    res
-      .status(status)
-      .json({
-        error:
-          status === 500
-            ? "Could not complete the request."
-            : "Invalid request body.",
-      });
+  app.use(express.json({limit:"16kb"}));
+  app.use("/api",accountRoutes(db,secureCookies));
+  app.use("/api/tickets",(req,res,next)=>req.user ? next() : res.status(401).json({error:"Please sign in."}),ticketRoutes(db));
+  app.use((err,req,res,next)=>{
+    if(res.headersSent) return next(err);
+    if (!err.status) console.error(err.message);
+    res.status(err.status||500).json({error:err.status?"Invalid request body.":"Could not complete the request."});
   });
   return app;
 }
