@@ -6,9 +6,15 @@ A customer service portal for a fictional online shop selling notebooks, pens an
 
 Create a customer account, then report a delivery problem, damaged item, return, payment issue or product question. Include an order reference if available. Each customer sees their own requests and conversation history after signing back in.
 
-Staff use the same sign-in page. All agents see the shared queue, sorted by oldest activity among active tickets. Open an unassigned ticket and choose **Pick up ticket**. It moves to **In progress** and shows your name to the team. Only the assigned agent can send staff replies or resolve it. Other agents can read the conversation. Customers can still reply until resolution.
+Staff use the same sign-in page. All agents see the shared queue, sorted by suggested priority and then oldest activity. Open an unassigned ticket and choose **Pick up ticket**. It moves to **In progress** and shows your name to the team. Only the assigned agent can send staff replies or resolve it. Other agents can read the conversation. Customers can still reply until resolution.
 
 PostgreSQL checks that the ticket is unresolved and unassigned in the same update that sets its owner. If two agents try at once, one succeeds and the other sees the current assignment. Tickets created before this feature start unassigned.
+
+## Agent triage
+
+The API compares each ticket’s original subject and description with short, synthetic support examples using TF-IDF and cosine similarity. A matching example supplies a priority, issue label and suggested check. For example, a duplicate charge suggests High priority and a billing review. A weak or ambiguous match gets **Needs review**. The queue puts High first, then Review, Normal and Low, with oldest activity first within a priority. Resolved tickets appear last.
+
+The [classifier](server/triage.js) runs on the server when agents read tickets, including existing requests. It requires no external model service. Suggestions use English examples and can miss negation or unfamiliar wording. They do not change ownership, send replies or resolve tickets. The tests check illustrative cases, not measured accuracy on real customer data.
 
 ## How it works
 

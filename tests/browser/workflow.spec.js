@@ -57,6 +57,7 @@ for (const width of [1440, 390]) {
         await expect(customer.getByRole("status")).toHaveText(
           "Ticket submitted.",
         );
+        await expect(customer.getByText("AI suggestion")).toHaveCount(0);
         await customer.getByRole("button", { name: "Sign out" }).click();
         const agents = [];
         for (const i of [1, 2]) {
@@ -72,6 +73,8 @@ for (const width of [1440, 390]) {
           await staff
             .getByRole("button", { name: new RegExp(subject) })
             .click();
+          await expect(staff.locator(".thread .triage")).toContainText("Damaged item");
+          await expect(staff.locator(".ticket-row.selected")).toContainText("Normal priority");
           await expect(staff.getByRole("button", {name:"Pick up ticket"})).toBeVisible();
           await expect(staff.getByLabel("Reply to customer")).toHaveCount(0);
           agents.push(staff);

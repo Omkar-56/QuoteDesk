@@ -18,6 +18,8 @@ import TicketThread from "./TicketThread";
 import { tickets, ticketNumber, formatDate } from "./support";
 import "./style.css";
 
+const priorityRank = { High: 0, Review: 1, Normal: 2, Low: 3 };
+
 function Dashboard({ user, logout }) {
   const agent = user.role === "agent";
   const [rows, setRows] = useState(null),
@@ -96,6 +98,7 @@ function Dashboard({ user, logout }) {
     visible.sort(
       (a, b) =>
         (a.status === "Resolved") - (b.status === "Resolved") ||
+        (priorityRank[a.triage?.priority] ?? 1) - (priorityRank[b.triage?.priority] ?? 1) ||
         Date.parse(a.updated_at) - Date.parse(b.updated_at),
     );
   return (
@@ -204,7 +207,14 @@ function Dashboard({ user, logout }) {
                   key={row.id}
                 >
                   <div className="rowtop">
-                    <span className="mono">{ticketNumber(row.id)}</span>
+                    <span className="ticket-label">
+                      <span className="mono">{ticketNumber(row.id)}</span>
+                      {agent && row.triage && row.status !== "Resolved" && (
+                        <span className="priority" data-level={row.triage.priority}>
+                          {row.triage.priority === "Review" ? "Needs review" : row.triage.priority + " priority"}
+                        </span>
+                      )}
+                    </span>
                     <span
                       className={
                         "badge " + (row.status === "Resolved" ? "resolved" : "")
@@ -252,7 +262,7 @@ function Dashboard({ user, logout }) {
                 <h2>Select a ticket</h2>
                 <p>
                   Open a ticket to see its conversation and who’s handling it.
-                  Active tickets appear first, oldest update first.
+                  High-priority tickets appear first, followed by requests that need review.
                 </p>
               </section>
             ) : rows ? (

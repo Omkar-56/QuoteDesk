@@ -57,6 +57,17 @@ export default function TicketThread({
         {ticket.category} · {ticket.status}
         {ticket.order_number && " · Order " + ticket.order_number}
       </p>
+      {agent && ticket.triage && ticket.status !== "Resolved" && (
+        <div className="triage">
+          <div className="ticket-label">
+            <strong>AI suggestion</strong>
+            <span className="priority" data-level={ticket.triage.priority}>
+              {ticket.triage.priority === "Review" ? "Needs review" : ticket.triage.priority + " priority"}
+            </span>
+          </div>
+          <p><strong>{ticket.triage.topic}</strong> · {ticket.triage.action}</p>
+        </div>
+      )}
       {agent && ticket.status !== "Resolved" && (
         <div className="assignment-bar">
           {mine ? "Assigned to you" : ticket.assignee
