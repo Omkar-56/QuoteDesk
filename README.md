@@ -6,7 +6,9 @@ A customer service portal for a fictional online shop selling notebooks, pens an
 
 Create a customer account, then report a delivery problem, damaged item, return, payment issue or product question. Include an order reference if available. Each customer sees their own requests and conversation history after signing back in.
 
-Staff use the same sign-in page. All agents see the shared queue, including tickets opened before they joined. Open tickets are sorted by oldest activity. Refresh the queue to load changes, open a ticket to read the latest conversation, and send a reply to move it to In progress. An agent can resolve the ticket with a final reply. Messages identify the individual who wrote them.
+Staff use the same sign-in page. All agents see the shared queue, sorted by oldest activity among active tickets. Open an unassigned ticket and choose **Pick up ticket**. It moves to **In progress** and shows your name to the team. Only the assigned agent can send staff replies or resolve it. Other agents can read the conversation. Customers can still reply until resolution.
+
+PostgreSQL checks that the ticket is unresolved and unassigned in the same update that sets its owner. If two agents try at once, one succeeds and the other sees the current assignment. Tickets created before this feature start unassigned.
 
 ## How it works
 
@@ -41,4 +43,4 @@ npm run build
 npm run test:e2e
 ```
 
-The API test checks customer isolation, staff access across two customers, two-agent replies, logout and repeat login. Playwright uses a disposable database and separate browser sessions for a customer and two agents. Set `BROWSER_CHANNEL=msedge` to use installed Edge. For testing your own deployment, set `E2E_BASE_URL` plus `AGENT1_USERNAME`, `AGENT1_PASSWORD`, `AGENT2_USERNAME` and `AGENT2_PASSWORD` in the test environment. Browser tests create synthetic customer accounts and tickets.
+The API test covers simultaneous pickups, customer isolation, owner-only staff replies and repeat login. Playwright verifies pickup, read-only access and resolution across separate browser sessions for a customer and two agents. Set `BROWSER_CHANNEL=msedge` to use installed Edge. For your own deployment, set `E2E_BASE_URL` plus `AGENT1_USERNAME`, `AGENT1_PASSWORD`, `AGENT2_USERNAME` and `AGENT2_PASSWORD` in the test environment. Browser tests create synthetic customer accounts and tickets.

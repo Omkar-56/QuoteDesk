@@ -28,8 +28,16 @@ function Dashboard({ user, logout }) {
   const detailPanel = useRef(null),
     version = useRef(0);
   async function load() {
+    const current = version.current;
     try {
-      setRows(await tickets());
+      const latest = await tickets();
+      if (current !== version.current) return;
+      setRows(latest);
+      setActive(item => {
+        if (!item) return null;
+        const row = latest.find(row => row.id === item.id);
+        return row ? { ...item, ...row } : null;
+      });
       setError("");
     } catch (err) {
       setError(err.message);
@@ -120,7 +128,7 @@ function Dashboard({ user, logout }) {
             <h1>{agent ? "Shared support queue" : "Your order support"}</h1>
             <p>
               {agent
-                ? "All Folio Supply customer requests are visible to the support team."
+                ? "Pick up an unassigned ticket to start helping the customer."
                 : "Ask about a stationery order, a damaged notebook or returning a pen."}
             </p>
           </div>
@@ -211,6 +219,12 @@ function Dashboard({ user, logout }) {
                     </span>
                   </div>
                   <strong>{row.subject}</strong>
+                  {agent && (row.assignee || row.status !== "Resolved") && (
+                    <div className="assignment">
+                      {row.assigned_to === user.id ? "Assigned to you" :
+                        row.assignee ? "Assigned to " + row.assignee : "Unassigned"}
+                    </div>
+                  )}
                   <div className="rowfoot">
                     <span>
                       {row.category} · {formatDate(row.updated_at)}
@@ -226,6 +240,7 @@ function Dashboard({ user, logout }) {
             {active ? (
               <TicketThread
                 agent={agent}
+                userId={user.id}
                 key={active.id}
                 ticket={active}
                 onClose={close}
@@ -236,7 +251,7 @@ function Dashboard({ user, logout }) {
                 <Headphones size={28} />
                 <h2>Select a ticket</h2>
                 <p>
-                  Open a conversation from the queue to reply or resolve it.
+                  Open a ticket to see its conversation and who’s handling it.
                   Active tickets appear first, oldest update first.
                 </p>
               </section>

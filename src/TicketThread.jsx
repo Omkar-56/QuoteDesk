@@ -7,9 +7,23 @@ export default function TicketThread({
   onClose,
   onChange,
   agent = false,
+  userId,
 }) {
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
+  const mine = ticket.assigned_to === userId;
+  async function claim() {
+    setBusy(true);
+    setError("");
+    try {
+      await tickets("/" + ticket.id + "/claim", {});
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      await onChange(ticket.id, false);
+      setBusy(false);
+    }
+  }
   async function send(event) {
     event.preventDefault();
     const form = event.currentTarget;
@@ -43,6 +57,16 @@ export default function TicketThread({
         {ticket.category} · {ticket.status}
         {ticket.order_number && " · Order " + ticket.order_number}
       </p>
+      {agent && ticket.status !== "Resolved" && (
+        <div className="assignment-bar">
+          {mine ? "Assigned to you" : ticket.assignee
+            ? "Assigned to " + ticket.assignee + " · Read only"
+            : <><span>Unassigned</span>
+              <button className="primary" disabled={busy} onClick={claim}>
+                {busy ? "Picking up…" : "Pick up ticket"}
+              </button></>}
+        </div>
+      )}
       <div className="message">
         <strong>{ticket.customer} · Customer</strong>
         <time>{formatDate(ticket.created_at)}</time>
@@ -64,7 +88,7 @@ export default function TicketThread({
       ))}
       {ticket.status === "Resolved" ? (
         <p className="closed">This ticket has been resolved.</p>
-      ) : (
+      ) : agent && !mine ? null : (
         <form className="reply" onSubmit={send}>
           <label>
             {agent ? "Reply to customer" : "Add a reply"}

@@ -58,6 +58,7 @@ for (const width of [1440, 390]) {
           "Ticket submitted.",
         );
         await customer.getByRole("button", { name: "Sign out" }).click();
+        const agents = [];
         for (const i of [1, 2]) {
           const staff = await tab();
           await login(
@@ -71,22 +72,24 @@ for (const width of [1440, 390]) {
           await staff
             .getByRole("button", { name: new RegExp(subject) })
             .click();
-          if (i === 2)
-            await expect(staff.getByText("Checking the order.")).toBeVisible();
-          await staff
-            .getByLabel("Reply to customer")
-            .fill(i === 1 ? "Checking the order." : "Replacement arranged.");
-          if (i === 2)
-            await staff.getByLabel("Resolve ticket with this reply").check();
-          await staff.getByRole("button", { name: "Send reply" }).click();
-          await expect(
-            staff.getByText(
-              i === 1
-                ? "Checking the order."
-                : "This ticket has been resolved.",
-            ),
-          ).toBeVisible();
+          await expect(staff.getByRole("button", {name:"Pick up ticket"})).toBeVisible();
+          await expect(staff.getByLabel("Reply to customer")).toHaveCount(0);
+          agents.push(staff);
         }
+        const [owner, colleague] = agents;
+        await owner.getByRole("button", {name:"Pick up ticket"}).click();
+        await expect(owner.locator(".thread")).toContainText("Assigned to you");
+        await colleague.getByRole("button", {name:"Refresh queue"}).click();
+        await expect(colleague.locator(".thread")).toContainText("Read only");
+        await expect(colleague.locator(".thread")).toContainText(process.env.AGENT1_USERNAME);
+        await expect(colleague.getByLabel("Reply to customer")).toHaveCount(0);
+        await expect(colleague.getByRole("button",{name:"Pick up ticket"})).toHaveCount(0);
+        await owner.reload();
+        await owner.getByRole("button",{name:new RegExp(subject)}).click();
+        await owner.getByLabel("Reply to customer").fill("Replacement arranged.");
+        await owner.getByLabel("Resolve ticket with this reply").check();
+        await owner.getByRole("button",{name:"Send reply"}).click();
+        await expect(owner.getByText("This ticket has been resolved.")).toBeVisible();
         await login(customer, username, password);
         await customer.reload();
         await customer

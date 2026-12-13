@@ -1,4 +1,21 @@
 @import "tailwindcss";
+.assignment, .assignment-bar {
+  color: #315742;
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.assignment-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 14px;
+  background: #edf4ee;
+  padding: 12px;
+  border-radius: 6px;
+}
 :root {
   font:
     16px/1.55 "Segoe UI",
