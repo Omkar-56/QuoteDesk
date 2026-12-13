@@ -4,6 +4,19 @@ import { once } from "node:events";
 import { readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import { createApp } from "../server/api.js";
+import { triage } from "../server/triage.js";
+
+test("triage distinguishes urgency and abstains on weak matches", () => {
+  for (const [subject, expected] of [
+    ["My card was charged twice for a single notebook", "High"],
+    ["Duplicate charge", "High"],
+    ["This sketchbook has a bent cover", "Normal"],
+    ["Can I use a fountain pen on this paper?", "Low"],
+    ["Please help with order 456", "Review"],
+  ]) {
+    assert.equal(triage({ subject, description: "" }).priority, expected, subject);
+  }
+});
 
 test("customer ownership, real sessions and a queue shared by two staff accounts", async (t) => {
   const db = new PGlite();
@@ -53,6 +66,11 @@ test("customer ownership, real sessions and a queue shared by two staff accounts
     description: "The hardcover is bent.",
   };
   const { id } = await (await call("/tickets", alice, ticket)).json();
+  const staffList = await (await call("/tickets", agent1)).json();
+  const staffDetail = await (await call("/tickets/" + id, agent2)).json();
+  assert.equal(staffDetail.triage.topic, "Damaged item");
+  assert.deepEqual(staffList[0].triage, staffDetail.triage);
+  assert.equal((await (await call("/tickets", alice)).json())[0].triage, undefined);
   await call("/tickets", bob, { ...ticket, subject: "Missing pen" });
   assert.equal((await (await call("/tickets", alice)).json()).length, 1);
   assert.equal((await call("/tickets/" + id, bob)).status, 404);
@@ -91,6 +109,7 @@ test("customer ownership, real sessions and a queue shared by two staff accounts
   );
   const detail = await (await call("/tickets/" + id, alice)).json();
   assert.equal(detail.status, "Resolved");
+  assert.equal(detail.triage, undefined);
   assert.equal(detail.assignee, name);
   assert.equal((await call(claim, other, {})).status, 409);
   assert.deepEqual(

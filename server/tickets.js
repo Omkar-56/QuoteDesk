@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { triage } from "./triage.js";
 const categories = [
   "Delivery",
   "Damaged stationery",
@@ -21,6 +22,7 @@ export function ticketRoutes(db) {
         " ORDER BY t.updated_at DESC,t.id DESC",
       agent ? [] : [req.user.id],
     );
+    if (agent) for (const row of rows) row.triage = triage(row);
     res.json(rows);
   });
   router.post("/", async (req, res) => {
@@ -76,6 +78,7 @@ export function ticketRoutes(db) {
       JOIN store_accounts a ON a.id=m.sender_id WHERE ticket_id=$1 ORDER BY m.id`,
       [req.ticket.id],
     );
+    if (req.user.role === "agent") req.ticket.triage = triage(req.ticket);
     res.json({ ...req.ticket, messages: rows });
   });
   router.post("/:id/claim", async (req, res) => {
