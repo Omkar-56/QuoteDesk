@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS store_tickets (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+ALTER TABLE store_tickets ADD COLUMN IF NOT EXISTS assigned_to INTEGER REFERENCES store_accounts(id);
 CREATE INDEX IF NOT EXISTS store_tickets_customer ON store_tickets(customer_id, updated_at DESC);
 CREATE TABLE IF NOT EXISTS store_messages (
   id SERIAL PRIMARY KEY,

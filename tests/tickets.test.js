@@ -70,20 +70,32 @@ test("customer ownership, real sessions and a queue shared by two staff accounts
     403,
   );
   assert.equal((await call(path, bob, { body: "Other customer" })).status, 404);
+  const claim = "/tickets/" + id + "/claim";
+  assert.equal((await call(claim, alice, {})).status, 403);
+  assert.equal((await call(path, agent1, { body: "Before pickup" })).status, 403);
+  const agents = [agent1, agent2];
+  const attempts = await Promise.all(agents.map(cookie => call(claim, cookie, {})));
+  assert.deepEqual(attempts.map(r => r.status).sort(), [200, 409]);
+  const index = attempts.findIndex(r => r.ok);
+  const owner = agents[index], other = agents[1-index];
+  const name = "support" + (index + 1);
+  assert.equal((await call(claim, owner, {})).status, 200);
+  assert.equal((await call(path, other, { body: "Duplicate" })).status, 403);
+  assert.equal((await call(path, other, { body: "Close", resolve: true })).status, 403);
+  assert.equal((await call(path, owner, { body: "We can replace it." })).status, 201);
+  assert.equal((await call(path, alice, { body: "Thank you." })).status, 201);
   assert.equal(
-    (await call(path, agent1, { body: "We can replace it." })).status,
-    201,
-  );
-  assert.equal(
-    (await call(path, agent2, { body: "Replacement sent.", resolve: true }))
+    (await call(path, owner, { body: "Replacement sent.", resolve: true }))
       .status,
     201,
   );
   const detail = await (await call("/tickets/" + id, alice)).json();
   assert.equal(detail.status, "Resolved");
+  assert.equal(detail.assignee, name);
+  assert.equal((await call(claim, other, {})).status, 409);
   assert.deepEqual(
     detail.messages.map((m) => m.username),
-    ["support1", "support2"],
+    [name, "alice", name],
   );
   await call("/logout", alice, {});
   assert.equal((await call("/tickets", alice)).status, 401);

@@ -10,13 +10,15 @@ const text = (value, max) =>
   typeof value === "string" && value.trim().length > 0 && value.length <= max;
 export function ticketRoutes(db) {
   const router = Router();
-  const select = `SELECT t.*, a.username AS customer FROM store_tickets t JOIN store_accounts a ON a.id=t.customer_id`;
+  const select = `SELECT t.*, a.username AS customer, staff.username AS assignee
+    FROM store_tickets t JOIN store_accounts a ON a.id=t.customer_id
+    LEFT JOIN store_accounts staff ON staff.id=t.assigned_to`;
   router.get("/", async (req, res) => {
     const agent = req.user.role === "agent";
     const { rows } = await db.query(
       select +
         (agent ? "" : " WHERE customer_id=$1") +
-        " ORDER BY updated_at DESC,id DESC",
+        " ORDER BY t.updated_at DESC,t.id DESC",
       agent ? [] : [req.user.id],
     );
     res.json(rows);
@@ -76,6 +78,22 @@ export function ticketRoutes(db) {
     );
     res.json({ ...req.ticket, messages: rows });
   });
+  router.post("/:id/claim", async (req, res) => {
+    if (req.user.role !== "agent")
+      return res.status(403).json({ error: "Only agents can pick up tickets." });
+
+    // Check availability in the write so simultaneous pickups cannot overwrite each other.
+    const { rows } = await db.query(
+      `UPDATE store_tickets SET assigned_to=$2, status='In progress', updated_at=now()
+       WHERE id=$1 AND assigned_to IS NULL AND status <> 'Resolved'
+       RETURNING id, assigned_to`,
+      [req.ticket.id, req.user.id],
+    );
+    if (rows.length) return res.json(rows[0]);
+    if (req.ticket.assigned_to === req.user.id && req.ticket.status !== "Resolved")
+      return res.json({ id: req.ticket.id, assigned_to: req.user.id });
+    res.status(409).json({ error: "This ticket has already been picked up or resolved." });
+  });
   router.post("/:id/messages", async (req, res) => {
     const { body, resolve = false } = req.body || {};
     const agent = req.user.role === "agent";
@@ -87,10 +105,12 @@ export function ticketRoutes(db) {
       return res
         .status(422)
         .json({ error: "Enter a reply of up to 3,000 characters." });
+    if (agent && req.ticket.assigned_to !== req.user.id)
+      return res.status(403).json({ error: "Only the assigned agent can reply or resolve this ticket." });
     const { rows } = await db.query(
       `WITH changed AS (
       UPDATE store_tickets SET updated_at=now(),status=CASE WHEN $2 THEN 'Resolved' WHEN $3 THEN 'In progress' ELSE status END
-      WHERE id=$1 AND status<>'Resolved' RETURNING id)
+      WHERE id=$1 AND status<>'Resolved' AND (NOT $3 OR assigned_to=$4) RETURNING id)
       INSERT INTO store_messages(ticket_id,sender_id,author,body) SELECT id,$4,$5,$6 FROM changed RETURNING id`,
       [
         req.ticket.id,
